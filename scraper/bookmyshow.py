@@ -13,6 +13,7 @@ Layered strategy, most-reliable-first:
 
 from __future__ import annotations
 
+import html
 import json
 import re
 import sys
@@ -133,15 +134,21 @@ def _extract_ldjson(html: str) -> list:
     return blobs
 
 
+def _is_event_type(value) -> bool:
+    """BookMyShow uses Event, MusicEvent, ComedyEvent, and similar."""
+    if isinstance(value, list):
+        return any(_is_event_type(item) for item in value)
+    return isinstance(value, str) and (value == "Event" or value.endswith("Event"))
+
+
 def _schema_events(blobs: list) -> list[dict]:
-    """Flatten every @type:Event node out of the ld+json blobs."""
+    """Flatten every schema.org event node out of the ld+json blobs."""
     found: list[dict] = []
     stack: list = list(blobs)
     while stack:
         node = stack.pop()
         if isinstance(node, dict):
-            t = node.get("@type")
-            if t == "Event" or (isinstance(t, list) and "Event" in t):
+            if _is_event_type(node.get("@type")) and node.get("name"):
                 found.append(node)
             else:
                 stack.extend(v for v in node.values() if isinstance(v, (list, dict)))
@@ -156,27 +163,65 @@ def _from_schema_event(node: dict) -> dict:
     image = node.get("image")
     if isinstance(image, list):
         image = image[0] if image else ""
+    url = (
+        str(offers.get("url", "") if isinstance(offers, dict) else "")
+        or str(node.get("url") or "")
+        or EXPLORE_URL
+    )
+    etid = ""
+    match = re.search(r"/events/[^/]+/([A-Za-z0-9]+)/?$", url)
+    if match:
+        etid = match.group(1)
     return {
-        "id": f"bms-{node.get('url', node.get('name', 'x'))[-20:]}",
-        "title": str(node.get("name", "")).strip(),
+        "id": f"bms-{etid or str(node.get('name', 'x'))[:24]}",
+        "title": html.unescape(str(node.get("name", "")).strip()),
         "category": CATEGORY_MAP.get(str(node.get("eventType", "")), "culture"),
         "time": str(node.get("startDate", "")).strip(),
         "venue": str(location.get("name", "")).strip() if isinstance(location, dict) else "",
         "description": str(node.get("description", "")).strip()[:300],
         "editorial": "",
-        "url": str(offers.get("url", "") if isinstance(offers, dict) else "") or EXPLORE_URL,
+        "url": url,
         "image": str(image or ""),
+        "_etid": etid,
     }
 
 
+_OTHER_CITIES = (
+    "mumbai",
+    "bengaluru",
+    "bangalore",
+    "delhi",
+    "chennai",
+    "pune",
+    "kolkata",
+    "goa",
+    "ahmedabad",
+    "jaipur",
+    "kochi",
+)
+
+
+def _is_hyderabad(event: dict) -> bool:
+    """Keep listings that are actually in Hyderabad, not the national carousel."""
+    venue = (event.get("venue") or "").lower()
+    blob = " ".join(
+        [venue, event.get("title") or "", event.get("url") or ""]
+    ).lower()
+    if any(city in venue for city in _OTHER_CITIES) and "hyderabad" not in venue:
+        return False
+    return "hyderabad" in blob or "gachibowli" in blob
+
+
 def _anchor_events(html: str) -> list[dict]:
-    """Every /events/<slug>/ETxxxxxx anchor with its title text."""
+    """Every /events/<slug>/<id> anchor with its title text."""
     cards = re.findall(
-        r'href="/events/([a-z0-9\-]+)/(ET\d+)"[^>]*>([^<]+)</a>', html
+        r'href="/events/([a-z0-9\-]+)/([A-Za-z0-9]+)"[^>]*>([^<]+)</a>',
+        html,
+        re.I,
     )
     seen: dict[str, dict] = {}
     for slug, etid, title in cards:
-        title = title.strip()
+        title = html.unescape(title.strip())
         if etid in seen or len(title) < 3:
             continue
         seen[etid] = {
@@ -286,11 +331,13 @@ def _editorialise(event: dict) -> str:
     return f"We would happily send you to {title} — book ahead, seats go fast."
 
 
-def get_city_events(limit: int = 8, enrich_top: int = 8) -> list[dict]:
-    html = _get(EXPLORE_URL)
-
-    # Layer 1: rich schema.org events straight off the explore page.
-    events = [_from_schema_event(n) for n in _schema_events(_extract_ldjson(html))]
+def _collect(html: str, limit: int = 8, enrich_top: int = 8) -> list[dict]:
+    # Layer 1: schema.org events (Event, MusicEvent, …) in ld+json and page state.
+    blobs = _extract_ldjson(html)
+    state = _parse_initial_state(html)
+    if state:
+        blobs.append(state)
+    events = [_from_schema_event(n) for n in _schema_events(blobs)]
 
     # Layer 2: anchors fill gaps (and usually dominate on cached pages).
     by_url = {e["url"].rstrip("/"): e for e in events}
@@ -309,12 +356,19 @@ def get_city_events(limit: int = 8, enrich_top: int = 8) -> list[dict]:
         if key not in unique:
             unique[key] = ev
 
-    ordered = list(unique.values())[: max(limit, enrich_top)]
+    ordered = list(unique.values())
 
-    # Layer 3: enrich the ones missing venue/date/image.
-    for ev in ordered[:enrich_top]:
-        if not (ev["venue"] and ev["time"] and ev["image"]):
-            _enrich(ev)
+    # Layer 3: fill venue/date/image for listings that may be in Hyderabad.
+    enriched = 0
+    for ev in ordered:
+        if enriched >= enrich_top:
+            break
+        if ev["venue"] and ev["time"] and ev["image"]:
+            continue
+        if ev["venue"] and not _is_hyderabad(ev):
+            continue
+        _enrich(ev)
+        enriched += 1
 
     # Drop past events, untitled entries, and internal keys.
     now = datetime.now(timezone.utc)
@@ -345,7 +399,17 @@ def get_city_events(limit: int = 8, enrich_top: int = 8) -> list[dict]:
             return datetime.max.replace(tzinfo=timezone.utc)
 
     final.sort(key=_start_key)
-    return final[:limit]
+    return [event for event in final if _is_hyderabad(event)][:limit]
+
+
+def get_city_events(limit: int = 8, enrich_top: int = 8) -> list[dict]:
+    html = _get(EXPLORE_URL)
+    events = _collect(html, limit=limit, enrich_top=enrich_top)
+    if events:
+        return events
+    # Datacenter responses are often a long page with no Hyderabad listings.
+    # Render once before giving up, so a cron run cannot publish an empty feed.
+    return _collect(_get_via_browser(EXPLORE_URL), limit=limit, enrich_top=enrich_top)
 
 
 if __name__ == "__main__":

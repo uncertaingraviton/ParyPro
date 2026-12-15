@@ -38,6 +38,8 @@ def main() -> int:
     # --- BookMyShow -> city happenings ---
     try:
         events = bookmyshow.get_city_events()
+        if not events:
+            raise RuntimeError("BookMyShow returned no Hyderabad events")
         write_feed(
             "city",
             {
