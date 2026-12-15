@@ -34,8 +34,8 @@ export function Layout() {
           </nav>
           <NavLink to="/" className="brand">
           <small>E-Concierge</small>
-            <img className="brand-trident" src={`${import.meta.env.BASE_URL}trident-letters.svg`} alt="Trident" />
-          </NavLink>
+          <big>Trident, Hyderabad</big>
+            </NavLink>
         </div>
       </header>
       <Outlet />
