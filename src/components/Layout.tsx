@@ -34,7 +34,7 @@ export function Layout() {
           </nav>
           <NavLink to="/" className="brand">
           <small>E-Concierge</small>
-          <text>" "</text>
+          <text> </text>
           <big>Trident, Hyderabad</big>
             </NavLink>
         </div>
