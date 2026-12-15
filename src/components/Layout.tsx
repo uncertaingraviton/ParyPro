@@ -35,7 +35,7 @@ export function Layout() {
           <NavLink to="/" className="brand">
           <small>E-Concierge</small>
           <text> </text>
-          <big>Trident, Hyderabad</big>
+          <big style={{ color: '#B51F35' }}>Trident Hyderabad</big>
             </NavLink>
         </div>
       </header>
