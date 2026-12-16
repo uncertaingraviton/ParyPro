@@ -1,5 +1,5 @@
-import { useState } from 'react'
-import { Link, useParams, useSearchParams } from 'react-router-dom'
+import { useEffect, useState } from 'react'
+import { Link, useLocation, useParams, useSearchParams } from 'react-router-dom'
 import { cravings, venues, nearbyVenues } from '../data'
 import kanakMenu1 from '../assets/kanak-menu-1.png'
 import kanakMenu2 from '../assets/kanak-menu-2.png'
@@ -25,6 +25,15 @@ import amaraMenu7 from '../assets/A8.avif'
 import amaraMenu8 from '../assets/A9.avif'
 import amaraMenu9 from '../assets/A10.avif'
 import amaraMenu10 from '../assets/A11.avif'
+
+const bevPages = import.meta.glob('../assets/menus/bev-*.jpg', { eager: true, import: 'default', query: '?url' }) as Record<string, string>
+const winePages = import.meta.glob('../assets/menus/wine-*.jpg', { eager: true, import: 'default', query: '?url' }) as Record<string, string>
+const byPage = (m: Record<string, string>) =>
+  Object.entries(m)
+    .sort(([a], [b]) => a.localeCompare(b, undefined, { numeric: true }))
+    .map(([, url]) => url)
+const beverageMenu = byPage(bevPages)
+const wineMenu = byPage(winePages)
 
 const kanakMenu = [kanakMenu1, kanakMenu2, kanakMenu3, kanakMenu4, kanakMenu5, kanakMenu6]
 const tuscanyMenu = [
@@ -68,17 +77,19 @@ function MenuSection({
   title,
   pages,
   altPrefix,
+  id,
 }: {
   venueName: string
   kicker: string
   title: string
   pages: string[]
   altPrefix: string
+  id?: string
 }) {
   const [openIndex, setOpenIndex] = useState<number | null>(null)
   if (pages.length === 0) return null
   return (
-    <section className="section">
+    <section className="section" id={id} style={{ scrollMarginTop: 120 }}>
       <p className="eyebrow">{kicker}</p>
       <h2 style={{ fontSize: 'clamp(32px, 4vw, 52px)', margin: '8px 0 24px' }}>{title}</h2>
       <div className="menu-pages">
@@ -209,6 +220,14 @@ export function Venue() {
   const specials = cms.specials.filter((s) => s.venue === venue.slug)
   const open = isOpen(venue.openFrom, venue.openTo, venue.overnight)
   const avail = cms.availability[venue.slug as VenueSlug]
+  const { hash } = useLocation()
+  useEffect(() => {
+    if (!hash) return
+    const go = () => document.getElementById(hash.slice(1))?.scrollIntoView({ block: 'start' })
+    // Run again once menu images have laid out, so the target does not drift.
+    const timers = [0, 300, 900].map((ms) => window.setTimeout(go, ms))
+    return () => timers.forEach(window.clearTimeout)
+  }, [hash, slug])
 
   return (
     <>
@@ -260,6 +279,27 @@ export function Venue() {
           pages={tuscanyMenu}
           altPrefix="Tuscany à la carte"
         />
+      )}
+
+      {venue.slug === 'ninety-six' && (
+        <>
+          <MenuSection
+            id="beverages"
+            venueName={venue.name}
+            kicker={`${venue.name} · Cocktails, spirits & beer`}
+            title="The beverage list"
+            pages={beverageMenu}
+            altPrefix="Ninety Six beverage list"
+          />
+          <MenuSection
+            id="wine"
+            venueName={venue.name}
+            kicker={`${venue.name} · By the glass & bottle`}
+            title="The wine list"
+            pages={wineMenu}
+            altPrefix="Ninety Six wine list"
+          />
+        </>
       )}
 
       {venue.slug === 'amara' && (

@@ -3,12 +3,12 @@ import { venues, nearbyVenues } from '../data'
 import { useStore } from '../store'
 
 const drinks = [
-  { title: 'Cocktails', text: 'Signatures that change with the season. Begin at Ninety Six.', to: '/dine/ninety-six' },
-  { title: 'Whisky', text: 'A serious list, or a bottle sent upstairs.', to: '/dine/ninety-six' },
-  { title: 'Wine', text: 'The cellar lives at Tuscany. Pairings at Kanak, if you prefer spice with structure.', to: '/dine/tuscany' },
-  { title: 'Beer', text: 'Quietly excellent, never the point — unless you want it to be.', to: '/dine/ninety-six' },
+  { title: 'Cocktails', text: 'Signatures that change with the season. Begin at Ninety Six.', to: '/dine/ninety-six#beverages' },
+  { title: 'Whisky', text: 'A serious list, or a bottle sent upstairs.', to: '/dine/ninety-six#beverages' },
+  { title: 'Wine', text: 'By the glass or the bottle, poured at Ninety Six. Pairings at Kanak, if you prefer spice with structure.', to: '/dine/ninety-six#wine' },
+  { title: 'Beer', text: 'Quietly excellent, never the point — unless you want it to be.', to: '/dine/ninety-six#beverages' },
   { title: 'Coffee', text: 'Conversation at Amara, or a pot in the room.', to: '/dine/amara' },
-  { title: 'Non-alcoholic', text: 'As considered as the rest of the bar. Ask; do not settle for an afterthought.', to: '/dine/ninety-six' },
+  { title: 'Non-alcoholic', text: 'As considered as the rest of the bar. Ask; do not settle for an afterthought.', to: '/dine/ninety-six#beverages' },
 ]
 
 const nightlifeVenues = nearbyVenues.filter((v) => ['monastery', 'babylon', 'air-live'].includes(v.slug))
@@ -32,7 +32,7 @@ export function Drink() {
               {h.title}. {h.detail}
             </p>
           ))}
-          <Link className="btn" to="/dine/ninety-six" style={{ marginTop: 24, width: 'fit-content' }}>
+          <Link className="btn" to="/dine/ninety-six#beverages" style={{ marginTop: 24, width: 'fit-content' }}>
             Ninety Six
           </Link>
         </div>
