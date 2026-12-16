@@ -15,9 +15,17 @@ function eventStart(time: string | undefined): number | null {
   return Number.isFinite(t) ? t : null
 }
 
+// This is Trident Hyderabad's concierge: New Year events at other venues are not ours to show.
+const NEW_YEAR_RE = /new\s*year|\bnye\b/i
+
+function isOtherVenueNewYear(event: CityEvent): boolean {
+  return NEW_YEAR_RE.test(`${event.title} ${event.id}`) && !/trident/i.test(event.venue ?? '')
+}
+
 function upcomingEvents(events: CityEvent[]): CityEvent[] {
   const cutoff = Date.now() - GRACE_MS
   return events
+    .filter((event) => !isOtherVenueNewYear(event))
     .filter((event) => {
       const start = eventStart(event.time)
       return start === null || start >= cutoff

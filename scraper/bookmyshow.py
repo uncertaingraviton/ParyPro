@@ -212,6 +212,17 @@ def _is_hyderabad(event: dict) -> bool:
     return "hyderabad" in blob or "gachibowli" in blob
 
 
+_NEW_YEAR_RE = re.compile(r"new\s*year|\bnye\b|\b20\d\d\s+(?:blast|carnival|bash)", re.I)
+
+
+def _is_other_hotel_new_year(event: dict) -> bool:
+    """New Year celebrations are only ours to show; drop everyone else's."""
+    blob = " ".join([event.get("title") or "", event.get("url") or ""])
+    if not _NEW_YEAR_RE.search(blob):
+        return False
+    return "trident" not in (event.get("venue") or "").lower()
+
+
 def _anchor_events(html: str) -> list[dict]:
     """Every /events/<slug>/<id> anchor with its title text."""
     cards = re.findall(
@@ -399,7 +410,11 @@ def _collect(html: str, limit: int = 8, enrich_top: int = 8) -> list[dict]:
             return datetime.max.replace(tzinfo=timezone.utc)
 
     final.sort(key=_start_key)
-    return [event for event in final if _is_hyderabad(event)][:limit]
+    return [
+        event
+        for event in final
+        if _is_hyderabad(event) and not _is_other_hotel_new_year(event)
+    ][:limit]
 
 
 def get_city_events(limit: int = 8, enrich_top: int = 8) -> list[dict]:
