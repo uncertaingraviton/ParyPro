@@ -13,7 +13,7 @@ Layered strategy, most-reliable-first:
 
 from __future__ import annotations
 
-import html
+import html as htmllib
 import json
 import re
 import sys
@@ -174,7 +174,7 @@ def _from_schema_event(node: dict) -> dict:
         etid = match.group(1)
     return {
         "id": f"bms-{etid or str(node.get('name', 'x'))[:24]}",
-        "title": html.unescape(str(node.get("name", "")).strip()),
+        "title": htmllib.unescape(str(node.get("name", "")).strip()),
         "category": CATEGORY_MAP.get(str(node.get("eventType", "")), "culture"),
         "time": str(node.get("startDate", "")).strip(),
         "venue": str(location.get("name", "")).strip() if isinstance(location, dict) else "",
@@ -232,7 +232,7 @@ def _anchor_events(html: str) -> list[dict]:
     )
     seen: dict[str, dict] = {}
     for slug, etid, title in cards:
-        title = html.unescape(title.strip())
+        title = htmllib.unescape(title.strip())
         if etid in seen or len(title) < 3:
             continue
         seen[etid] = {

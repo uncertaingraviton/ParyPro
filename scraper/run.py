@@ -60,8 +60,8 @@ def main() -> int:
         have_city = (FEED_DIR / "city.json").exists()
         if have_city:
             print(
-                "BookMyShow blocked; keeping last-good city feed.",
-                file=sys.stderr,
+                "::warning title=BookMyShow scrape failed::"
+                f"keeping last-good city feed ({'; '.join(failures)})"
             )
             return 0
         return 1

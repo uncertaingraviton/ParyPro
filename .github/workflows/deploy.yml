@@ -1,6 +1,8 @@
 name: Deploy to GitHub Pages
 
-# Push: fast deploy using feed JSON already in the repo.
+# Every run (push, daily schedule, manual) scrapes BookMyShow first, so a push
+# never rolls the live feed back to the stale JSON committed in the repo. If the
+# scrape fails the last-good JSON is kept and a warning annotation is raised.
 # Schedule: scrape BookMyShow first, then build — no commits to main (avoids
 # "fetch first" errors when you push while the cron is running).
 on:
@@ -27,14 +29,12 @@ jobs:
     steps:
       - uses: actions/checkout@v5
 
-      - name: Refresh live feeds (scheduled / manual deploy only)
-        if: github.event_name != 'push'
+      - name: Set up Python for the feed scraper
         uses: actions/setup-python@v6
         with:
           python-version: "3.12"
 
-      - name: Run BookMyShow scraper
-        if: github.event_name != 'push'
+      - name: Refresh BookMyShow feed (every deploy)
         run: |
           pip install -r scraper/requirements.txt
           python -m playwright install chromium
