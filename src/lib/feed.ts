@@ -50,7 +50,13 @@ async function fetchJson<T>(url: string): Promise<T | null> {
   }
 }
 
+export const DEFAULT_REELS = ['C9XETllTPIw', 'CuTZ431hgTb', 'Csko0TuB0lL']
+
+type ReelsFeed = { shortcodes?: string[] }
+
 export type LiveFeeds = {
+  /** Instagram shortcodes for the Home reels, newest first. */
+  reels: string[]
   /** Upcoming Hyderabad events from BookMyShow, or null when none. */
   cityEvents: CityEvent[] | null
   ready: boolean
@@ -63,6 +69,7 @@ export type LiveFeeds = {
  */
 export function useLiveFeeds(): LiveFeeds {
   const [feeds, setFeeds] = useState<LiveFeeds>({
+    reels: DEFAULT_REELS,
     cityEvents: null,
     ready: false,
   })
@@ -74,10 +81,16 @@ export function useLiveFeeds(): LiveFeeds {
       const city = await fetchJson<CityFeed>(
         `${import.meta.env.BASE_URL}feed/city.json`,
       )
+      const reelsFeed = await fetchJson<ReelsFeed>(
+        `${import.meta.env.BASE_URL}feed/reels.json`,
+      )
       if (cancelled) return
+
+      const codes = (reelsFeed?.shortcodes ?? []).filter((c) => /^[\w-]+$/.test(c))
 
       const live = city?.events?.length ? upcomingEvents(city.events) : []
       setFeeds({
+        reels: codes.length ? codes.slice(0, 3) : DEFAULT_REELS,
         cityEvents: live.length ? live : null,
         ready: true,
       })

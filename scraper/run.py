@@ -18,6 +18,7 @@ FEED_DIR = REPO_ROOT / "public" / "feed"
 sys.path.insert(0, str(Path(__file__).parent))
 
 import bookmyshow  # noqa: E402
+import reels  # noqa: E402
 
 
 def write_feed(name: str, payload: dict) -> None:
@@ -50,6 +51,22 @@ def main() -> int:
         )
     except Exception as exc:  # noqa: BLE001
         failures.append(f"bookmyshow: {exc}")
+
+    # --- Instagram -> Home reels (best effort, last-good kept on failure) ---
+    try:
+        write_feed(
+            "reels",
+            {
+                "fetchedAt": now,
+                "source": f"instagram/@{reels.HANDLE}",
+                "shortcodes": reels.get_reels(),
+            },
+        )
+    except Exception as exc:  # noqa: BLE001
+        print(
+            "::warning title=Instagram reels refresh failed::"
+            f"keeping last-good reels ({exc})"
+        )
 
     if failures:
         print("Scrape finished with failures:", file=sys.stderr)
